@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>REARVIEW | Humanoid Whole-Body Manipulation</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="demo.js"></script>
+</head>
+<body>
+  <header id="top">
+    <video id="hero" muted playsinline loop autoplay src="videos/cook_rice.mp4" aria-hidden="true"></video>
+    <div class="title">
+      <h1>REARVIEW</h1>
+      <p>A Memory-Augmented World-Action Model <br>with Key-Moment Lookahead for <br>Humanoid Whole-Body Manipulation</p>
+      <div class="authors">
+        <span>Xinyuan Lv<sup>1,2</sup></span>
+        <span>Zhen Zhao<sup>2,†</sup></span>
+        <span>Bowei Zhang<sup>1,2</sup></span>
+        <span>Shuanghao Bai<sup>2</sup></span>
+        <span>Xinhua Wang<sup>2</sup></span>
+      </div>
+      <div class="authors">
+        <span>Shufang Zhang<sup>3</sup></span>
+        <span>Jian Tang<sup>2</sup></span>
+        <span>Lei Sun<sup>1,‡</sup></span>
+        <span>Zhengping Che<sup>2,‡</sup></span>
+      </div>
+      <div class="institutions">
+        <span><sup>1</sup> Nankai University</span>
+        <span><sup>2</sup> Beijing Innovation Center of Humanoid Robotics</span>
+        <span><sup>3</sup> Tianjin University</span>
+      </div>
+      <div class="roles">† Project Lead &emsp; ‡ Corresponding Authors</div>
+    </div>
+    <a class="down" href="#overview" aria-label="Continue to overview">↓</a>
+    <button id="motion" aria-label="Pause background video">Ⅱ</button>
+  </header>
+  <nav>
+    <a href="#top">REARVIEW</a>
+    <a href="#overview">Overview</a>
+    <a href="#method">Method</a>
+    <a href="#demos">Demos</a>
+    <a href="#results">Results</a>
+    <a href="#analysis">Analysis</a>
+  </nav>
+  <main>
+    <section id="overview">
+      <h2>Overview</h2>
+      <p>Humanoid whole-body manipulation unfolds over extended interactions in which later actions often depend on much earlier observations. As a humanoid turns its torso or walks through its environment, task-relevant cues such as human gestures can leave the view of its head-mounted camera. Visually similar observations can also recur at different task stages and require different actions. <strong>Which past observations should the robot retain to decide what to do next?</strong></p>
+      <p>Many robot policies supplement recent observations with a longer-term memory. Some use a separate vision-language model to pick keyframes. Others summarize the past or merge similar entries, as MemoryVLA does. These strategies can lose distinctions that matter for action. Two nearly identical scoops, for example, must count as two separate events. Recurrent models can learn a compact state directly, but updating the entire state at every step can gradually erase an early cue.</p>
+      <a href="images/motivation.png"><img src="images/motivation-preview.png" width="2400" height="1102" decoding="async" alt="A pointing cue leaves the camera view, and similar cooking scenes call for different actions."></a>
+      <p><strong>REARVIEW learns what to keep from the past and where to look in the predicted future.</strong> We train a world-action model to update selected memory slots and to choose one predicted moment that guides the next movement. Both choices are learned from the action loss. The policy sees a fixed amount of temporal information, whether it is picking up a bottle or finishing a long sequence of cooking steps.</p>
+    </section>
+    <section id="method">
+      <h2>Model Architecture</h2>
+      <a href="images/method.png"><img loading="lazy" src="images/method-preview.png" width="2400" height="1343" decoding="async" alt="REARVIEW architecture showing the lookahead and control loops"></a>
+      <p>REARVIEW learns both memory updates and future selection from the action loss. Training requires no labels for when to remember an observation or which predicted frame to select.</p>
+      <h3>Selective streaming memory</h3>
+      <p>At each step, the model routes new information to memory slots. A learned gate decides whether to update each selected slot. This lets some slots track ongoing motion while others preserve an early cue through many intervening observations.</p>
+      <h3>Key-moment lookahead</h3>
+      <p>The world model predicts a sequence of future latent frames. REARVIEW scores the candidates and passes one directly to the action policy, avoiding the cost of decoding the predicted video.</p>
+      <h3>Asynchronous control</h3>
+      <p>In offline replay on one RTX 5090, asynchronous execution reduced blocking replanning latency by <strong>64.8%</strong>, from 1,051.7 to 369.8 ms.</p>
+    </section>
+    <section id="demos">
+      <h2>Real-World Demos</h2>
+      <p>We trained a separate policy for each of five tasks on the Tien Kung humanoid, using 619 demonstrations in total. The tasks test two ways in which the same camera view can call for different actions.</p>
+      <div class="carousel" role="region" aria-roledescription="carousel" aria-label="Real-world tasks">
+        <button class="previous" aria-label="Previous demonstration">❮</button>
+        <div class="videos" tabindex="0" aria-label="Task videos">
+          <figure>
+            <video muted playsinline controls loop preload="metadata" aria-label="Cook Rice" src="videos/cook_rice.mp4"></video>
+            <figcaption>Cook Rice<span>Scoop and pour rice twice, then close the lid and start the cooker.</span></figcaption>
+          </figure>
+          <figure>
+            <video muted playsinline controls loop preload="metadata" aria-label="Retrieve Switches in Order" src="videos/get_switchs_in_order.mp4"></video>
+            <figcaption>Retrieve Switches in Order<span>Retrieve each switch in sequence, keeping track of which one comes next.</span></figcaption>
+          </figure>
+          <figure>
+            <video muted playsinline controls loop preload="metadata" aria-label="Collect Switches" src="videos/collect_switch.mp4"></video>
+            <figcaption>Collect Switches<span>Collect the switches one by one as the robot returns to a familiar view.</span></figcaption>
+          </figure>
+          <figure>
+            <video muted playsinline controls loop preload="metadata" aria-label="Pour Coffee" src="videos/pour_coffee.mp4"></video>
+            <figcaption>Pour Coffee<span>Pour into the cup indicated before the robot turned away.</span></figcaption>
+          </figure>
+          <figure>
+            <video muted playsinline controls loop preload="metadata" aria-label="Place Switch" src="videos/put_switch.mp4"></video>
+            <figcaption>Place Switch<span>Place the switch in the container indicated by the earlier gesture.</span></figcaption>
+          </figure>
+        </div>
+        <button class="next" aria-label="Next demonstration">❯</button>
+        <div class="positions"></div>
+      </div>
+      <details class="task-sequence">
+        <summary>View the five task sequences and visual cues</summary>
+        <a href="images/tasks.png"><img src="images/tasks-preview.png" width="2400" height="1332" decoding="async" loading="lazy" alt="Five manipulation sequences. Matching borders mark similar views that call for different actions."></a>
+      </details>
+    </section>
+    <section id="results">
+      <h2>Real-World Results</h2>
+      <p>Can the robot use a cue after it disappears and track progress when the same view recurs? We tested each method in 12 physical trials per task, starting from the same layouts. <strong>REARVIEW scored highest on all five tasks</strong>, averaging 82.1% compared with 57.8% for MemoryVLA, a gain of 24.3 percentage points.</p>
+      <div class="scores" tabindex="0" role="region" aria-label="Full real-world results by task">
+        <table>
+          <caption>Stage-completion score (SCS, %) · Higher is better</caption>
+          <thead>
+            <tr><th rowspan="2" scope="col">Method</th><th colspan="3">Early-cue tasks</th><th colspan="4">Aliased-stage tasks</th><th rowspan="2" scope="col">Overall<br>avg.</th></tr>
+            <tr><th>Pour<br>Coffee</th><th>Place<br>Switch</th><th>Cue<br>avg.</th><th>Cook<br>Rice</th><th>Collect<br>Switches</th><th>Retrieve Switches<br>in Order</th><th>Stage<br>avg.</th></tr>
+          </thead>
+          <tbody>
+            <tr><th>Ψ₀</th><td>61.1</td><td>56.3</td><td>58.7</td><td>45.8</td><td>62.5</td><td>61.1</td><td>56.5</td><td>57.4</td></tr>
+            <tr><th>GR00T N1.7</th><td>42.3</td><td>57.1</td><td>49.7</td><td>26.7</td><td>41.7</td><td>54.2</td><td>40.9</td><td>44.4</td></tr>
+            <tr><th>Fast-WAM</th><td>31.3</td><td>45.8</td><td>38.6</td><td>13.3</td><td>12.5</td><td>66.7</td><td>30.8</td><td>33.9</td></tr>
+            <tr><th>MemoryVLA</th><td>53.1</td><td>62.5</td><td>57.8</td><td>36.7</td><td>64.6</td><td>72.2</td><td>57.8</td><td>57.8</td></tr>
+            <tr><th>REARVIEW</th><td>84.3</td><td>83.3</td><td>83.8</td><td>82.5</td><td>81.3</td><td>79.2</td><td>81.0</td><td>82.1</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">Each stage earns 1 point for success, ½ for a correct decision followed by an execution failure, and 0 for a wrong or missing decision. We average stage scores within each trial, then give each of the 12 trials equal weight. The overall score weights all five tasks equally. If the robot fails to open the rice cooker, that stage earns zero and an operator opens the lid so evaluation can continue.</p>
+      <h3>Where do the policies lose track?</h3>
+      <p><strong>Remembering the target.</strong> In Pour Coffee, a robot earns credit for grasping the bottle even if it later pours into the wrong cup. Once the pointing hand disappeared, Ψ₀, Fast-WAM and GR00T N1.7 tended to choose the middle cup. The critical decision comes after the grasp, when the earlier gesture determines where to pour.</p>
+      <p><strong>Tracking the stage.</strong> MemoryVLA scored 72.2% on Retrieve Switches in Order but 36.7% on Cook Rice. It sometimes scooped too many or too few times, or reopened the lid after closing it. One possible explanation is that merging visually similar memories can obscure how often an action occurred.</p>
+    </section>
+    <section id="analysis">
+      <h2>Memory and Lookahead in Cook Rice</h2>
+      <h3>Does the policy use its memory?</h3>
+      <p>After each scoop, the robot returns to nearly the same pose. How does it know when to stop? We rebuilt its memory from recorded observations while holding the current image, body state, instruction and selected future frame fixed at each decision point.</p>
+      <a href="images/history.png"><img loading="lazy" src="images/history-preview.png" width="2400" height="1240" decoding="async" alt="Two tests show the next action after one scoop and after lid closure."></a>
+      <p>With one cycle in memory, the robot completed exactly one more cycle and closed the lid. With two cycles and lid closure in memory, it pressed start. <strong>In all five trials of each test, the robot followed the progress recorded in memory.</strong></p>
+      <p>The write patterns below show how earlier information can survive. Two slots update almost continuously, while several others receive strong writes early and then retain their contents.</p>
+      <h3>Does the selector always pick the last predicted frame?</h3>
+      <a href="images/memory.png"><img loading="lazy" src="images/memory-preview.png" width="2400" height="878" decoding="async" alt="Left, memory writes over time. Right, orange outlines identify the selected future frames."></a>
+      <p>At 10.5 seconds, the orange outline marks <strong>candidate 2</strong>, which shows scooping. Its score (−0.324) exceeds that of the last frame (−0.420). At 12.4 seconds, the selector chooses candidate 5, which shows pouring. The first example rules out an always-last rule and shows how the policy can target an intermediate step before the predicted motion moves on.</p>
+      <h3>How much do memory and learned selection each contribute?</h3>
+      <p>We retrained each variant under the same conditions to measure how each design choice affects task performance.</p>
+      <table>
+        <caption>Cook Rice · Stage-completion score (%)</caption>
+        <thead><tr><th>Policy variant</th><th>SCS</th></tr></thead>
+        <tbody>
+          <tr><th>Use the final predicted frame</th><td>63.3</td></tr>
+          <tr><th>Remove the selected future frame</th><td>62.5</td></tr>
+          <tr><th>Remove memory</th><td>26.7</td></tr>
+          <tr><th>Remove both</th><td>23.3</td></tr>
+          <tr><th>REARVIEW</th><td>82.5</td></tr>
+        </tbody>
+      </table>
+      <p><strong>Memory.</strong> Removing memory lowered the score from 82.5% to 26.7%, a drop of <strong>55.8 percentage points</strong>. This was the largest loss from removing a single component.</p>
+      <p><strong>Key-moment selection.</strong> With memory intact, using the last predicted frame scored 63.3%, just 0.8 points above using no future frame. Learning which frame to use raised the score to 82.5%, a <strong>19.2-point gain</strong> over the last-frame rule.</p>
+    </section>
+  </main>
+  <footer><a href="#top">REARVIEW ↑</a></footer>
+</body>
+</html>
+
+
+
