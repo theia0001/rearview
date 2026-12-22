@@ -48,7 +48,7 @@
     <section id="overview">
       <h2>Overview</h2>
       <p>Humanoid whole-body manipulation unfolds over extended interactions in which later actions often depend on much earlier observations. As a humanoid turns its torso or walks through its environment, task-relevant cues such as human gestures can leave the view of its head-mounted camera. Visually similar observations can also recur at different task stages and require different actions. <strong>Which past observations should the robot retain to decide what to do next?</strong></p>
-      <p>Many robot policies supplement recent observations with a longer-term memory. Some use a separate vision-language model to pick keyframes. Others summarize the past or merge similar entries, as MemoryVLA does. These strategies can lose distinctions that matter for action. Two nearly identical scoops, for example, must count as two separate events. Recurrent models can learn a compact state directly, but updating the entire state at every step can gradually erase an early cue.</p>
+      <p>Many robot policies supplement recent observations with a longer-term memory. Some use a separate vision-language model to pick keyframes. Others summarize the past or merge similar entries, as MemoryVLA does. These strategies can lose distinctions that matter for action. Two nearly identical scoops, for example, must count as two separate events. Recurrent models can learn a compact state directly, but updating the entire state at every step can gradually erase an early cue. Just as the policy must decide which past observations to retain, it must also decide which moments in the predicted future matter for its next action. Decoding the world model’s predictions into pixel-space video adds latency, while conditioning the policy on every predicted latent frame introduces substantial redundancy because neighboring frames are nearly identical. REARVIEW selects a single latent frame that captures a key moment and passes it directly to the policy without decoding it.</p>
       <a href="images/motivation.png"><img src="images/motivation-preview.png" width="2400" height="1102" decoding="async" alt="A pointing cue leaves the camera view, and similar cooking scenes call for different actions."></a>
       <p><strong>REARVIEW learns what to keep from the past and where to look in the predicted future.</strong> We train a world-action model to update selected memory slots and to choose one predicted moment that guides the next movement. Both choices are learned from the action loss. The policy sees a fixed amount of temporal information, whether it is picking up a bottle or finishing a long sequence of cooking steps.</p>
     </section>
@@ -57,9 +57,9 @@
       <a href="images/method.png"><img loading="lazy" src="images/method-preview.png" width="2400" height="1343" decoding="async" alt="REARVIEW architecture showing the lookahead and control loops"></a>
       <p>REARVIEW learns both memory updates and future selection from the action loss. Training requires no labels for when to remember an observation or which predicted frame to select.</p>
       <h3>Selective streaming memory</h3>
-      <p>At each step, the model routes new information to memory slots. A learned gate decides whether to update each selected slot. This lets some slots track ongoing motion while others preserve an early cue through many intervening observations.</p>
+      <p>At each step, REARVIEW routes observation summary tokens to memory slots to form a candidate update for each slot. The routing weights and a learned gate jointly determine how much of each slot’s previous content to retain and how much of the candidate update to write.</p>
       <h3>Key-moment lookahead</h3>
-      <p>The world model predicts a sequence of future latent frames. REARVIEW scores the candidates and passes one directly to the action policy, avoiding the cost of decoding the predicted video.</p>
+      <p>The world model predicts a sequence of future latent frames. Neighboring frames are nearly identical, so passing them all to the policy adds many tokens with little new information. REARVIEW scores each latent by comparing it with the present and its neighbors. At inference, it passes only the highest-scoring latent to the policy without decoding the video.</p>
       <h3>Asynchronous control</h3>
       <p>In offline replay on one RTX 5090, asynchronous execution reduced blocking replanning latency by <strong>64.8%</strong>, from 1,051.7 to 369.8 ms.</p>
     </section>
@@ -71,23 +71,23 @@
         <div class="videos" tabindex="0" aria-label="Task videos">
           <figure>
             <video muted playsinline controls loop preload="metadata" aria-label="Cook Rice" src="videos/cook_rice.mp4"></video>
-            <figcaption>Cook Rice<span>Scoop and pour rice twice, then close the lid and start the cooker.</span></figcaption>
+            <figcaption>Cook Rice<span>Open the lid, add two scoops, close the lid, and press the start button, with similar observations recurring across stages.</span></figcaption>
           </figure>
           <figure>
             <video muted playsinline controls loop preload="metadata" aria-label="Retrieve Switches in Order" src="videos/get_switchs_in_order.mp4"></video>
-            <figcaption>Retrieve Switches in Order<span>Retrieve each switch in sequence, keeping track of which one comes next.</span></figcaption>
+            <figcaption>Retrieve Switches in Order<span>Turn to retrieve three switches in order from similar views.</span></figcaption>
           </figure>
           <figure>
             <video muted playsinline controls loop preload="metadata" aria-label="Collect Switches" src="videos/collect_switch.mp4"></video>
-            <figcaption>Collect Switches<span>Collect the switches one by one as the robot returns to a familiar view.</span></figcaption>
+            <figcaption>Collect Switches<span>Collect the out-of-view right switch, then the left, from similar views.</span></figcaption>
           </figure>
           <figure>
             <video muted playsinline controls loop preload="metadata" aria-label="Pour Coffee" src="videos/pour_coffee.mp4"></video>
-            <figcaption>Pour Coffee<span>Pour into the cup indicated before the robot turned away.</span></figcaption>
+            <figcaption>Pour Coffee<span>Pour coffee into the cup specified by an earlier cue.</span></figcaption>
           </figure>
           <figure>
             <video muted playsinline controls loop preload="metadata" aria-label="Place Switch" src="videos/put_switch.mp4"></video>
-            <figcaption>Place Switch<span>Place the switch in the container indicated by the earlier gesture.</span></figcaption>
+            <figcaption>Place Switch<span>Place the switch in the bin from an earlier cue.</span></figcaption>
           </figure>
         </div>
         <button class="next" aria-label="Next demonstration">❯</button>
@@ -119,19 +119,19 @@
       </div>
       <p class="note">Each stage earns 1 point for success, ½ for a correct decision followed by an execution failure, and 0 for a wrong or missing decision. We average stage scores within each trial, then give each of the 12 trials equal weight. The overall score weights all five tasks equally. If the robot fails to open the rice cooker, that stage earns zero and an operator opens the lid so evaluation can continue.</p>
       <h3>Where do the policies lose track?</h3>
-      <p><strong>Remembering the target.</strong> In Pour Coffee, a robot earns credit for grasping the bottle even if it later pours into the wrong cup. Once the pointing hand disappeared, Ψ₀, Fast-WAM and GR00T N1.7 tended to choose the middle cup. The critical decision comes after the grasp, when the earlier gesture determines where to pour.</p>
+      <p><strong>Remembering the target.</strong> In Pour Coffee, Ψ₀, Fast-WAM and GR00T N1.7 tended to choose the middle cup once the pointing hand disappeared. The critical decision comes after the grasp, when the robot must recall which cup the person indicated. Because grasping the bottle earns credit even when the robot later pours into the wrong cup, baselines without an explicit memory mechanism can still earn a partial score.</p>
       <p><strong>Tracking the stage.</strong> MemoryVLA scored 72.2% on Retrieve Switches in Order but 36.7% on Cook Rice. It sometimes scooped too many or too few times, or reopened the lid after closing it. One possible explanation is that merging visually similar memories can obscure how often an action occurred.</p>
     </section>
     <section id="analysis">
       <h2>Memory and Lookahead in Cook Rice</h2>
-      <h3>Does the policy use its memory?</h3>
-      <p>After each scoop, the robot returns to nearly the same pose. How does it know when to stop? We rebuilt its memory from recorded observations while holding the current image, body state, instruction and selected future frame fixed at each decision point.</p>
+      <h3>Does the policy use information stored in its memory slots to decide what to do next?</h3>
+      <p>After each scoop, the robot returns to nearly the same pose, but the next action depends on how many scoops it has completed. We rebuilt its memory from recorded observations while holding the current image, body state, instruction and selected future frame fixed at each decision point.</p>
       <a href="images/history.png"><img loading="lazy" src="images/history-preview.png" width="2400" height="1240" decoding="async" alt="Two tests show the next action after one scoop and after lid closure."></a>
       <p>With one cycle in memory, the robot completed exactly one more cycle and closed the lid. With two cycles and lid closure in memory, it pressed start. <strong>In all five trials of each test, the robot followed the progress recorded in memory.</strong></p>
-      <p>The write patterns below show how earlier information can survive. Two slots update almost continuously, while several others receive strong writes early and then retain their contents.</p>
-      <h3>Does the selector always pick the last predicted frame?</h3>
+      <p>The left panel below shows the write strength for each memory slot during Cook Rice. Two slots are rewritten at nearly every step, while a few receive strong writes early in the task and are rarely updated afterward.</p>
+      <h3>Does the selector choose the latent for a key moment or simply the last latent?</h3>
       <a href="images/memory.png"><img loading="lazy" src="images/memory-preview.png" width="2400" height="878" decoding="async" alt="Left, memory writes over time. Right, orange outlines identify the selected future frames."></a>
-      <p>At 10.5 seconds, the orange outline marks <strong>candidate 2</strong>, which shows scooping. Its score (−0.324) exceeds that of the last frame (−0.420). At 12.4 seconds, the selector chooses candidate 5, which shows pouring. The first example rules out an always-last rule and shows how the policy can target an intermediate step before the predicted motion moves on.</p>
+      <p>At 10.5 seconds, the selector chooses <strong>latent 2</strong>, which depicts scooping and scores higher than the final latent (−0.324 vs. −0.420). At 12.4 seconds, it chooses <strong>latent 5</strong>, which depicts pouring. In both examples, the selected latent captures a key moment for the current action. The scooping example shows that this moment can come before the final predicted frame.</p>
       <h3>How much do memory and learned selection each contribute?</h3>
       <p>We retrained each variant under the same conditions to measure how each design choice affects task performance.</p>
       <table>
