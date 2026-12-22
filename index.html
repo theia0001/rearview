@@ -61,7 +61,7 @@
       <h3>Key-moment lookahead</h3>
       <p>The world model predicts a sequence of future latent frames. Neighboring frames are nearly identical, so passing them all to the policy adds many tokens with little new information. REARVIEW scores each latent by comparing it with the present and its neighbors. At inference, it passes only the highest-scoring latent to the policy without decoding the video.</p>
       <h3>Asynchronous control</h3>
-      <p>In offline replay on one RTX 5090, asynchronous execution reduced blocking replanning latency by <strong>64.8%</strong>, from 1,051.7 to 369.8 ms.</p>
+      <p>On a single RTX 5090, asynchronous execution reduced blocking replanning latency by <strong>64.8%</strong>, from 1,051.7 to 369.8 ms.</p>
     </section>
     <section id="demos">
       <h2>Real-World Demos</h2>
