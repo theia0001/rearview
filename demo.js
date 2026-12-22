@@ -2,6 +2,17 @@ const hero = document.querySelector('#hero');
 const motion = document.querySelector('#motion');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let autoPlayHero = !reducedMotion;
+let heroVisible = false;
+hero.muted = true;
+hero.autoplay = autoPlayHero;
+
+function syncHero() {
+  if (!autoPlayHero || !heroVisible || document.hidden) {
+    hero.pause();
+  } else if (hero.paused) {
+    hero.play().catch(showPlaybackState);
+  }
+}
 
 function showPlaybackState() {
   motion.textContent = hero.paused ? '▶' : 'Ⅱ';
@@ -12,20 +23,38 @@ hero.addEventListener('play', showPlaybackState);
 hero.addEventListener('pause', showPlaybackState);
 motion.addEventListener('click', () => {
   autoPlayHero = hero.paused;
-  if (autoPlayHero) hero.play().catch(showPlaybackState);
-  else hero.pause();
+  syncHero();
 });
-if (reducedMotion) hero.pause();
 showPlaybackState();
+
+new IntersectionObserver(([entry]) => {
+  heroVisible = entry.isIntersecting;
+  syncHero();
+}).observe(hero);
+document.addEventListener('visibilitychange', syncHero);
+window.addEventListener('pageshow', syncHero);
+hero.addEventListener('canplay', syncHero);
+// Retry a blocked start on interaction, without overriding a manual pause.
+document.addEventListener('click', event => {
+  if (!motion.contains(event.target)) syncHero();
+});
 
 const playback = new IntersectionObserver(entries => {
   for (const entry of entries) {
     const video = entry.target;
     if (entry.intersectionRatio < 0.15) video.pause();
-    else if (video === hero ? autoPlayHero : !reducedMotion) video.play().catch(() => {});
+    else if (!reducedMotion) video.play().catch(() => {});
   }
 }, { threshold: 0.15 });
-playback.observe(hero);
+// Give the header video bandwidth before preloading the demo carousel.
+const preloadDemos = new IntersectionObserver(([entry], observer) => {
+  if (!entry.isIntersecting) return;
+  document.querySelectorAll('.videos video').forEach(video => {
+    video.preload = 'metadata';
+  });
+  observer.disconnect();
+}, { rootMargin: '600px 0px' });
+preloadDemos.observe(document.querySelector('.videos'));
 
 const links = document.querySelectorAll('nav a');
 function markSection() {
