@@ -56,7 +56,7 @@ const preloadDemos = new IntersectionObserver(([entry], observer) => {
 }, { rootMargin: '600px 0px' });
 preloadDemos.observe(document.querySelector('.videos'));
 
-const links = document.querySelectorAll('nav a');
+const links = document.querySelectorAll('nav a[href^="#"]');
 function markSection() {
   const current = [...links].reverse().find(link =>
     document.querySelector(link.hash).getBoundingClientRect().top <= 95
